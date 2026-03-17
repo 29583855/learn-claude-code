@@ -360,6 +360,16 @@ class BackgroundManager:
             notifs.append(self.notifications.get_nowait())
         return notifs
 
+    def has_running_tasks(self) -> bool:
+        return any(task["status"] == "running" for task in self.tasks.values())
+
+    def wait_for_notifications(self) -> list:
+        first = self.notifications.get()
+        notifs = [first]
+        while not self.notifications.empty():
+            notifs.append(self.notifications.get_nowait())
+        return notifs
+
 
 # === SECTION: messaging (s09) ===
 class MessageBus:
@@ -652,6 +662,15 @@ TOOLS = [
 
 
 # === SECTION: agent_loop ===
+def inject_background_results(messages: list, notifs: list) -> bool:
+    if notifs:
+        txt = "\n".join(f"[bg:{n['task_id']}] {n['status']}: {n['result']}" for n in notifs)
+        messages.append({"role": "user", "content": f"<background-results>\n{txt}\n</background-results>"})
+        messages.append({"role": "assistant", "content": "Noted background results."})
+        return True
+    return False
+
+
 def agent_loop(messages: list):
     rounds_without_todo = 0
     while True:
@@ -661,11 +680,7 @@ def agent_loop(messages: list):
             print("[auto-compact triggered]")
             messages[:] = auto_compact(messages)
         # s08: drain background notifications
-        notifs = BG.drain()
-        if notifs:
-            txt = "\n".join(f"[bg:{n['task_id']}] {n['status']}: {n['result']}" for n in notifs)
-            messages.append({"role": "user", "content": f"<background-results>\n{txt}\n</background-results>"})
-            messages.append({"role": "assistant", "content": "Noted background results."})
+        inject_background_results(messages, BG.drain())
         # s10: check lead inbox
         inbox = BUS.read_inbox("lead")
         if inbox:
@@ -678,6 +693,8 @@ def agent_loop(messages: list):
         )
         messages.append({"role": "assistant", "content": response.content})
         if response.stop_reason != "tool_use":
+            if BG.has_running_tasks() and inject_background_results(messages, BG.wait_for_notifications()):
+                continue
             return
         # Tool execution
         results = []
