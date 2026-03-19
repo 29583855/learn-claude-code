@@ -10,6 +10,7 @@ import { ExecutionFlow } from "@/components/architecture/execution-flow";
 import { SessionVisualization } from "@/components/visualizations";
 import { Tabs } from "@/components/ui/tabs";
 import { useTranslations } from "@/lib/i18n";
+import type { VersionCompareTarget } from "@/types/agent-data";
 
 interface VersionDetailClientProps {
   version: string;
@@ -23,6 +24,9 @@ interface VersionDetailClientProps {
   } | null;
   source: string;
   filename: string;
+  currentVersionId: string;
+  defaultCompareVersionId?: string | null;
+  compareTargets: VersionCompareTarget[];
 }
 
 export function VersionDetailClient({
@@ -30,6 +34,9 @@ export function VersionDetailClient({
   diff,
   source,
   filename,
+  currentVersionId,
+  defaultCompareVersionId,
+  compareTargets,
 }: VersionDetailClientProps) {
   const t = useTranslations("version");
 
@@ -54,7 +61,13 @@ export function VersionDetailClient({
               <AgentLoopSimulator version={version} />
             )}
             {activeTab === "code" && (
-              <SourceViewer source={source} filename={filename} />
+              <SourceViewer
+                source={source}
+                filename={filename}
+                currentVersionId={currentVersionId}
+                defaultCompareVersionId={defaultCompareVersionId}
+                compareTargets={compareTargets}
+              />
             )}
             {activeTab === "deep-dive" && (
               <div className="space-y-8">
